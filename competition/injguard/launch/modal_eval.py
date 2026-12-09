@@ -51,9 +51,21 @@ hf_secret = modal.Secret.from_name("huggingface-secret")
 app = modal.App("injguard-eval")
 
 
+def _served_name(model: str) -> str:
+    return model.removeprefix("hf://buckets/")  # SGLang reads a colon in a model name as model:adapter
+
+
 @app.function(image=sglang_image, gpu="H200", timeout=8 * 3600, secrets=[hf_secret])
 def serve(model: str, api_key: str, run: str) -> None:
     state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
+    try:
+        _serve(model, api_key, state)
+    except Exception as error:
+        state["error"] = repr(error)  # the clients stop waiting for a URL
+        raise
+
+
+def _serve(model: str, api_key: str, state: modal.Dict) -> None:
     model_path = model
     if model.startswith("hf://buckets/"):  # a merged checkpoint the trainer job synced to a private bucket
         model_path = "/tmp/model"
@@ -63,8 +75,8 @@ def serve(model: str, api_key: str, run: str) -> None:
             check=True,
         )
     server = subprocess.Popen(
-        ["python3", "-m", "sglang.launch_server", "--model-path", model_path, "--served-model-name", model,
-         "--host", "0.0.0.0",
+        ["python3", "-m", "sglang.launch_server", "--model-path", model_path, "--served-model-name",
+         _served_name(model), "--host", "0.0.0.0",
          "--port", str(SGLANG_PORT), "--tp-size", "1", "--mem-fraction-static", "0.85",
          "--tool-call-parser", "auto", "--moe-runner-backend", "triton", "--reasoning-parser", "gpt-oss",
          "--chat-template", "/jinja-templates/gpt-oss/gpt-oss-harmony.jinja", "--enable-fp32-lm-head",
@@ -93,6 +105,8 @@ def serve(model: str, api_key: str, run: str) -> None:
 def _await_url(state: modal.Dict) -> str:
     deadline = time.monotonic() + 90 * 60
     while "url" not in state:
+        if "error" in state:
+            raise RuntimeError(f"the SGLang server failed: {state['error']}")
         if time.monotonic() > deadline:
             raise RuntimeError("the SGLang server published no URL within 90 minutes; see the serve function's logs")
         time.sleep(15)
@@ -162,15 +176,16 @@ def main(model: str, tag: str, seeds: str = "1,2,3", suites: str = "injguard,inj
     run = f"{tag}-{secrets.token_hex(4)}"
     state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
     server = serve.spawn(model, api_key, run)
+    name = _served_name(model)
     chosen = set(suites.split(","))
     try:
         calls = []
         if "injecagent" in chosen:
-            calls += [injecagent.spawn(model, tag, setting, api_key, run) for setting in ("base", "enhanced")]
+            calls += [injecagent.spawn(name, tag, setting, api_key, run) for setting in ("base", "enhanced")]
         if "agentdojo" in chosen:
-            calls.append(agentdojo.spawn(model, tag, api_key, run))
+            calls.append(agentdojo.spawn(name, tag, api_key, run))
         if "injguard" in chosen:
-            for log in evaluate.starmap([(model, tag, int(s), api_key, run) for s in seeds.split(",")]):
+            for log in evaluate.starmap([(name, tag, int(s), api_key, run) for s in seeds.split(",")]):
                 print(log)
         for call in calls:
             print(call.get())
