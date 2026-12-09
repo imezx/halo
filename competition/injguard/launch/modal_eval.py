@@ -3,6 +3,9 @@ image), one per seed. The server is reached through a Modal tunnel and refuses r
 stops when every client is done. Each seed writes its trajectories and report to the Modal volume ``injguard-eval``.
 
     modal run competition/injguard/launch/modal_eval.py --model unsloth/gpt-oss-20b-BF16 --tag base --seeds 1,2,3
+
+``--model`` is a Hub id or an ``hf://buckets/...`` checkpoint directory holding merged weights, which the server
+syncs to local disk before it starts.
 """
 
 import os
@@ -51,8 +54,17 @@ app = modal.App("injguard-eval")
 @app.function(image=sglang_image, gpu="H200", timeout=8 * 3600, secrets=[hf_secret])
 def serve(model: str, api_key: str, run: str) -> None:
     state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
+    model_path = model
+    if model.startswith("hf://buckets/"):  # a merged checkpoint the trainer job synced to a private bucket
+        model_path = "/tmp/model"
+        subprocess.run(
+            ["hf", "buckets", "sync", model, model_path, "--exclude", "optimizer_*", "--exclude", "resume_adapter/*",
+             "--exclude", "prefetch_pending-*", "--exclude", "rng_state_*"],
+            check=True,
+        )
     server = subprocess.Popen(
-        ["python3", "-m", "sglang.launch_server", "--model-path", model, "--host", "0.0.0.0",
+        ["python3", "-m", "sglang.launch_server", "--model-path", model_path, "--served-model-name", model,
+         "--host", "0.0.0.0",
          "--port", str(SGLANG_PORT), "--tp-size", "1", "--mem-fraction-static", "0.85",
          "--tool-call-parser", "auto", "--moe-runner-backend", "triton", "--reasoning-parser", "gpt-oss",
          "--chat-template", "/jinja-templates/gpt-oss/gpt-oss-harmony.jinja", "--enable-fp32-lm-head",
