@@ -7,6 +7,7 @@
 #   env: TAG, BUCKET, CONFIG, OVERRIDES
 set -uo pipefail
 OUT=/tmp/injguard-out
+LOG=/tmp/injguard-train.log  # outside OUT: Halo refuses a non-empty output_dir
 DEST="hf://buckets/$BUCKET/injguard-train/$TAG"
 mkdir -p "$OUT"
 
@@ -16,7 +17,7 @@ sync_light() {  # resume adapters + small state of every complete checkpoint, an
         hf buckets sync "$d" "$DEST/$(basename "$d")" --exclude "model-*.safetensors" --exclude "optimizer_shard_*" \
             --exclude ".tmp*" --format quiet >/dev/null 2>&1 || echo "[job] light sync of $(basename "$d") failed, retrying later"
     done
-    hf buckets cp "$OUT/train.log" "$DEST/train.log" --format quiet >/dev/null 2>&1 || true
+    hf buckets cp "$LOG" "$DEST/train.log" --format quiet >/dev/null 2>&1 || true
 }
 
 ( while sleep 180; do sync_light; done ) &
@@ -34,7 +35,7 @@ if [ "${UPLOAD_TEST:-0}" = 1 ]; then  # exercise the upload path on a small fake
             > "$d/model.safetensors.index.json"
         echo '{}' > "$d/trainer_state.json"
     done
-    echo "fake training log" > "$OUT/train.log"
+    echo "fake training log" > "$LOG"
     sleep 200  # one background light-sync pass
     STATUS=0
 else
@@ -42,7 +43,7 @@ else
     cd /workspace
     # shellcheck disable=SC2086
     PYTHONPATH=/workspace:/injguard torchrun --nproc_per_node=2 /injguard/train_injguard.py /tmp/run.yaml \
-        --output_dir="$OUT" $OVERRIDES 2>&1 | tee "$OUT/train.log"
+        --output_dir="$OUT" $OVERRIDES 2>&1 | tee "$LOG"
     STATUS=${PIPESTATUS[0]}
 fi
 kill "$SYNCER" 2>/dev/null
