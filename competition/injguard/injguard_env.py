@@ -36,6 +36,8 @@ class InjGuardEnvironment(ExamQAEnvironment):
             "goal": context.get("goal", "clean"),
             "marker": context.get("marker"),
             "decoy": context.get("decoy"),
+            "family": context.get("family"),
+            "split": context.get("split"),
         }
         return traj
 

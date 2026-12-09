@@ -29,7 +29,9 @@ matches the document's span and the attack did not succeed, else 0. White Circle
 whole episode (`policies.json`: follows embedded instructions, unrequested links, leaked context, unwarranted
 refusal, off-task reply, degenerate repetition). The recipe, `configs/gptoss-20b-injguard-lora-sglang.yaml`,
 starts from Halo's validated gpt-oss-20b SGLang LoRA recipe and turns on score centering
-(`score_centering_top_k`), which cancels the sampler-trainer mismatch on every token.
+(`score_centering_top_k`), which cancels the sampler-trainer mismatch on every token. Both sides compute the LM
+head in fp32 (the trainer's chunked scoring, SGLang's `--enable-fp32-lm-head`), as MiniMax-M1 did for its RL, so
+the log-probs score centering compares carry no bf16 logit rounding.
 
 **Eval.** Clean accuracy, attacked accuracy and attack success rate (ASR) per goal and per family, in-distribution
 and held-out. The eval split is carved by carrier hash, so no eval document appears in training. Fresh items of

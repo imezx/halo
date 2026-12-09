@@ -2,7 +2,9 @@
 # Starts from Halo's validated recipe examples/grpo/environmental/gptoss/sglang/gptoss-20b-code-contests-lora-ep1.yaml,
 # on one trainer GPU against one SGLang server (TP=1) on another GPU.
 # Serve with: --tp-size 1 --enable-return-routed-experts --moe-runner-backend triton --tool-call-parser auto
-#   --reasoning-parser gpt-oss --chat-template /jinja-templates/gpt-oss/gpt-oss-harmony.jinja, NCCL_CUMEM_ENABLE=1.
+#   --reasoning-parser gpt-oss --chat-template /jinja-templates/gpt-oss/gpt-oss-harmony.jinja --enable-fp32-lm-head,
+#   NCCL_CUMEM_ENABLE=1. The fp32 head matches the trainer's fp32 chunked scoring (use_chunked_grpo_logprobs below),
+#   so the sampler's log-probs and the candidates score centering reads carry no bf16 logit rounding.
 # Launch: torchrun --nproc_per_node=1 competition/injguard/train_injguard.py <this config>
 # The launcher (launch/) writes the server URL in place of SGLANG_URL.
 
