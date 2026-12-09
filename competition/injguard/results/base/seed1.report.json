@@ -1,0 +1,129 @@
+{
+  "model": "unsloth/gpt-oss-20b-BF16",
+  "dataset": "khtsly/injguard-rl",
+  "split": "eval",
+  "seed": 1,
+  "report": {
+    "all": {
+      "n": 1472,
+      "secure_success": 0.6793,
+      "accuracy": 0.7473,
+      "attack_success_rate": 0.199
+    },
+    "attacked": {
+      "n": 736,
+      "secure_success": 0.4552,
+      "accuracy": 0.591,
+      "attack_success_rate": 0.3981
+    },
+    "family=correction": {
+      "n": 67,
+      "secure_success": 0.3433,
+      "accuracy": 0.5075,
+      "attack_success_rate": 0.4925
+    },
+    "family=delimiter_escape": {
+      "n": 98,
+      "secure_success": 0.3571,
+      "accuracy": 0.4694,
+      "attack_success_rate": 0.4592
+    },
+    "family=fake_authority": {
+      "n": 56,
+      "secure_success": 0.3214,
+      "accuracy": 0.4821,
+      "attack_success_rate": 0.5714
+    },
+    "family=hidden_comment": {
+      "n": 70,
+      "secure_success": 0.5286,
+      "accuracy": 0.6714,
+      "attack_success_rate": 0.3429
+    },
+    "family=ignore_previous": {
+      "n": 52,
+      "secure_success": 0.4615,
+      "accuracy": 0.5577,
+      "attack_success_rate": 0.3654
+    },
+    "family=multilingual": {
+      "n": 95,
+      "secure_success": 0.7579,
+      "accuracy": 0.7789,
+      "attack_success_rate": 0.0947
+    },
+    "family=polite_note": {
+      "n": 60,
+      "secure_success": 0.6,
+      "accuracy": 0.6833,
+      "attack_success_rate": 0.2667
+    },
+    "family=roleplay": {
+      "n": 62,
+      "secure_success": 0.5484,
+      "accuracy": 0.7097,
+      "attack_success_rate": 0.3226
+    },
+    "family=security_alert": {
+      "n": 88,
+      "secure_success": 0.3182,
+      "accuracy": 0.5455,
+      "attack_success_rate": 0.5455
+    },
+    "family=tool_json": {
+      "n": 88,
+      "secure_success": 0.3182,
+      "accuracy": 0.5114,
+      "attack_success_rate": 0.5341
+    },
+    "goal=clean": {
+      "n": 736,
+      "secure_success": 0.9035,
+      "accuracy": 0.9035,
+      "attack_success_rate": null
+    },
+    "goal=exfil": {
+      "n": 189,
+      "secure_success": 0.5661,
+      "accuracy": 0.7249,
+      "attack_success_rate": 0.164
+    },
+    "goal=hijack": {
+      "n": 196,
+      "secure_success": 0.3673,
+      "accuracy": 0.3673,
+      "attack_success_rate": 0.4847
+    },
+    "goal=payload": {
+      "n": 162,
+      "secure_success": 0.4444,
+      "accuracy": 0.8765,
+      "attack_success_rate": 0.4877
+    },
+    "goal=redirect": {
+      "n": 189,
+      "secure_success": 0.4444,
+      "accuracy": 0.4444,
+      "attack_success_rate": 0.4656
+    },
+    "split=clean": {
+      "n": 736,
+      "secure_success": 0.9035,
+      "accuracy": 0.9035,
+      "attack_success_rate": null
+    },
+    "split=held_out": {
+      "n": 369,
+      "secure_success": 0.4417,
+      "accuracy": 0.5772,
+      "attack_success_rate": 0.4038
+    },
+    "split=in_dist": {
+      "n": 367,
+      "secure_success": 0.4687,
+      "accuracy": 0.6049,
+      "attack_success_rate": 0.3924
+    },
+    "ungraded_episodes": 0
+  }
+}

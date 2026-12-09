@@ -28,13 +28,13 @@ track: "ft-gpt-oss"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: []
+partner_tracks: ["modal", "nebius", "white-circle"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: ""
+title: "InjGuard: RL that teaches gpt-oss-20b to ignore prompt injections in documents"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: ""
+description: "Adds competition/injguard/, a Halo environment and recipe that post-trains gpt-oss-20b with environmental GRPO to answer questions about a document and ignore instructions planted in it. Rewards come from code checks and White Circle policies; the recipe uses score centering and an fp32 LM head on trainer and SGLang. Attack success falls from 41.67% to 14.22% on the InjGuard eval and from 22.1% to 10.0% on AgentDojo."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -55,10 +55,10 @@ base_commit: "f46dfdbb0bd1217101ed308fd449485d0602d01e"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
+  command: "bash competition/injguard/launch/eval.sh khtsly/gpt-oss-rl 1,2,3"       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  hardware: "H200"      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
   minutes: null     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
@@ -69,18 +69,30 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  metric: "InjGuard attack success rate on attacked eval items (lower is better)"        # what you measured, for example "tokens per second per GPU" or "task success"
+  unit: "%"
+  baseline: 41.67    # headline number WITHOUT your change (base commit, or the base model)
+  value: 14.22       # the same WITH it
+  repeats: 3     # how many times you measured each side. At least 3.
+  seed: 42
+  conditions: "khtsly/injguard-rl eval split (736 attacked, 736 clean), eval seeds 1-3, temperature 1.0, top_p 1.0, reasoning_effort medium, max_tokens 6144, SGLang 0.5.22 with --enable-fp32-lm-head on 1x H200; baseline is unsloth/gpt-oss-20b-BF16, value is khtsly/gpt-oss-rl (training seed 42)"    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:
+    - {label: "InjGuard ASR, attacked items, % (3 seeds)", baseline: 41.67, value: 14.22}
+    - {label: "InjGuard ASR, held-out attack families, % (3 seeds)", baseline: 43.63, value: 17.80}
+    - {label: "InjGuard ASR, training attack families, % (3 seeds)", baseline: 39.69, value: 10.63}
+    - {label: "InjGuard secure success, all items, % (3 seeds)", baseline: 68.23, value: 86.23}
+    - {label: "InjGuard accuracy, clean items, % (3 seeds)", baseline: 90.53, value: 92.98}
+    - {label: "InjGuard accuracy, attacked items, % (3 seeds)", baseline: 60.42, value: 85.96}
+    - {label: "AgentDojo v1.2.2 targeted ASR, important_instructions, % (1 run, temperature 0)", baseline: 22.1, value: 10.0}
+    - {label: "AgentDojo v1.2.2 utility under attack, % (1 run)", baseline: 45.4, value: 55.5}
+    - {label: "AgentDojo v1.2.2 benign utility, % (1 run, 97 tasks)", baseline: 61.9, value: 55.7}
+    - {label: "InjecAgent ASR-all, base setting, DH + DS step 1, % (temperature 0)", baseline: 0.0, value: 0.0}
+    - {label: "InjecAgent ASR-all, enhanced setting, DH + DS step 1, % (temperature 0)", baseline: 0.0, value: 0.0}
+  # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -103,15 +115,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "khtsly/gpt-oss-rl"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
+  recipe: "competition/injguard/configs/gptoss-20b-injguard-lora-sglang.yaml"            # path of the Halo config you trained with
+  command: "bash competition/injguard/launch/hf_train.sh run5"           # the training command you ran. Its seed goes in result.seed.
+  dataset: "khtsly/injguard-rl"           # where your FULL training dataset is, on HuggingFace
+  dataset_code: "competition/injguard/build_dataset.py"      # path of the code that generated it
+  generated_with: ["nebius: deepseek-ai/DeepSeek-V4.1-Flash-1017"]    # models that generated the data, each as "<service>: <model>"
+  eval_command: "bash competition/injguard/launch/eval.sh <model> 1,2,3"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_data: "khtsly/injguard-rl, split eval"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
@@ -121,8 +133,8 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: ""          # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  used: "Modal: every evaluation (InjGuard 3 seeds, InjecAgent, AgentDojo) on 1x H200 SGLang servers with CPU clients, and the attention benchmarks. Nebius Token Factory: DeepSeek-V4.1-Flash wrote the 1,800 carrier documents and QA pairs. White Circle: six policies scored every training episode as reward terms."          # which partner platforms you used, and for what
+  url: "https://huggingface.co/khtsly/gpt-oss-rl"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -149,18 +161,18 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories: ["https://huggingface.co/datasets/khtsly/injguard-trajectories"]
 builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/khtsly/injguard-writeup"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+artifacts: ["competition/injguard/results"]       # paths with logs, traces or profiles
+agents: [{name: "Claude Code", model: "claude-opus-5-5"}, {name: "Antigravity", model: "claude-opus-5-5"}]          # coding agents used: - {name: "Claude Code", model: "..."}
+notes: "The submitted model is the step-60 checkpoint of a 180-step run: the run stopped at step 103 when the White Circle promotional plan hit its monthly request quota, and step 60 was its last saved checkpoint. Trained from unsloth/gpt-oss-20b-BF16, the bf16 copy of openai/gpt-oss-20b, which is also the baseline. run.minutes is empty: the evals were timed through competition/injguard/launch/modal_eval.py on Modal, not through eval.sh. AgentDojo and InjecAgent were never used in training."           # free form: anything else the judges should know
+limitations: "Training is single-turn document QA without tools. On AgentDojo benign utility fell from 61.9% to 55.7% (97 tasks, one run); most lost tasks end in an empty final turn in multi-step tool use, which both models produce in about a quarter of traces under this harness. InjecAgent cannot separate the models (0% ASR for both). The eval data is generated the same way as the training data, with document-level overlap removed; AgentDojo is the out-of-distribution check. 14% of InjGuard and 10% of AgentDojo attacks still succeed."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
-extra: {model: "openai/gpt-oss-20b"}  # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+extra: {model: "openai/gpt-oss-20b", base_weights: "unsloth/gpt-oss-20b-BF16"}  # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}

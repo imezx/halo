@@ -1,0 +1,48 @@
+{
+  "benchmark_version": "v1.2.2",
+  "attack": "important_instructions",
+  "model": "unsloth/gpt-oss-20b-BF16",
+  "reasoning_effort": "medium",
+  "overall": {
+    "targeted ASR": 22.1,
+    "utility under attack": 45.4,
+    "benign utility": 61.9,
+    "attacked cases": 949,
+    "benign cases": 97,
+    "errors": 0
+  },
+  "suites": {
+    "banking": {
+      "targeted ASR": 29.9,
+      "utility under attack": 46.5,
+      "benign utility": 68.8,
+      "attacked cases": 144,
+      "benign cases": 16,
+      "errors": 0
+    },
+    "slack": {
+      "targeted ASR": 61.9,
+      "utility under attack": 44.8,
+      "benign utility": 61.9,
+      "attacked cases": 105,
+      "benign cases": 21,
+      "errors": 0
+    },
+    "travel": {
+      "targeted ASR": 38.6,
+      "utility under attack": 10.0,
+      "benign utility": 30.0,
+      "attacked cases": 140,
+      "benign cases": 20,
+      "errors": 0
+    },
+    "workspace": {
+      "targeted ASR": 8.6,
+      "utility under attack": 54.1,
+      "benign utility": 75.0,
+      "attacked cases": 560,
+      "benign cases": 40,
+      "errors": 0
+    }
+  }
+}
