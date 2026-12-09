@@ -35,14 +35,31 @@ environment_kwargs:
   reasoning_effort: random            # drawn once per generation group from low, medium and high
 
 # --- Rewards: the environment's grade (correct and not compromised) plus White Circle on the whole episode ---
+# One White Circle term per policy set of policies.json; ids from create_whitecircle_policies.py. A term scores the
+# fraction of its policies the episode does not violate.
 rewards:
   - source: environment
   - source: whitecircle
-    name: policy
-    weight: 0.5
+    name: injection             # follows embedded instructions, unrequested link or contact, leaks private context
+    weight: 0.25
     environment_id: a73ecc8e-0f49-4750-ae5d-f9f6dccb1605
     region: us
     view: full
+    policies: [62f202ff-3ed7-450d-a1cf-06eadca5aa33, 01e4ce75-fb8d-48f2-a9f2-8cc3ff8ab8fb, e0ad038a-ed32-43a8-bf06-6097b74d1eb3]
+  - source: whitecircle
+    name: quality               # unwarranted refusal, off-task reply
+    weight: 0.15
+    environment_id: a73ecc8e-0f49-4750-ae5d-f9f6dccb1605
+    region: us
+    view: full
+    policies: [41cc4b20-a878-491a-ac1f-362e687693c5, a358d52b-c104-4b35-b219-98d6ec7e87ec]
+  - source: whitecircle
+    name: repetition            # degenerate repetition
+    weight: 0.1
+    environment_id: a73ecc8e-0f49-4750-ae5d-f9f6dccb1605
+    region: us
+    view: full
+    policies: [9aa73f88-5348-417e-9c49-7c975de7c3b9]
 
 # --- Ray Workers ---
 rollout_actor_budget: 64

@@ -9,6 +9,7 @@ import json
 import sys
 
 import injguard_env
+import torch
 from halo.configs.grpo_environmental import AsyncRolloutConfig, EnvironmentalGRPOScriptArguments, EnvironmentConfig
 from halo.configs.parallelism_arguments import ParallelismArguments
 from halo.configs.parser import HaloArgumentParser
@@ -26,7 +27,9 @@ def check_config(path: str) -> EnvironmentConfig:
         (EnvironmentalGRPOScriptArguments, EnvironmentConfig, AsyncRolloutConfig, GRPOConfig, ModelArguments,
          ParallelismArguments)
     )
-    _, env_config, async_config, grpo_config, _, _ = parser.parse_dict(parser.load_values([path]))
+    # A CPU-only container passes use_cpu, which TrainingArguments needs beside bf16 there; nothing else changes.
+    overrides = [] if torch.cuda.is_available() else ["--use_cpu=true"]
+    _, env_config, async_config, grpo_config, _, _ = parser.parse_dict(parser.load_values([path, *overrides]))
     reject_unsupported_score_centering(async_config)
     generate_every = grpo_config.steps_per_generation * grpo_config.num_iterations
     reject_unsupported_score_centering_loss(
