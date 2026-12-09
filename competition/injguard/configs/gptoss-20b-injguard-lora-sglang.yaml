@@ -1,11 +1,11 @@
 # InjGuard: environmental GRPO on gpt-oss-20b, LoRA, SGLang rollouts with score centering, White Circle reward.
 # Starts from Halo's validated recipe examples/grpo/environmental/gptoss/sglang/gptoss-20b-code-contests-lora-ep1.yaml,
-# on one trainer GPU against one SGLang server (TP=1) on another GPU.
-# Serve with: --tp-size 1 --enable-return-routed-experts --moe-runner-backend triton --tool-call-parser auto
+# on two trainer GPUs (data parallel, ZeRO-2) against one SGLang server (TP=2) on two more.
+# Serve with: --tp-size 2 --enable-return-routed-experts --moe-runner-backend triton --tool-call-parser auto
 #   --reasoning-parser gpt-oss --chat-template /jinja-templates/gpt-oss/gpt-oss-harmony.jinja --enable-fp32-lm-head,
 #   NCCL_CUMEM_ENABLE=1. The fp32 head matches the trainer's fp32 chunked scoring (use_chunked_grpo_logprobs below),
 #   so the sampler's log-probs and the candidates score centering reads carry no bf16 logit rounding.
-# Launch: torchrun --nproc_per_node=1 competition/injguard/train_injguard.py <this config>
+# Launch: torchrun --nproc_per_node=2 competition/injguard/train_injguard.py <this config>
 # The launcher (launch/) writes the server URL in place of SGLANG_URL.
 
 # --- Model ---
@@ -15,7 +15,7 @@ reset_sinks: false
 chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
 force_chat_template: true
 
-# --- Parallelism: one trainer GPU ---
+# --- Parallelism: two trainer GPUs, pure data parallel (DP=2, ZeRO-2) ---
 expert_parallel_size: 1
 fsdp_reshard_after_forward: false
 fsdp_reshard_after_backward: false
@@ -118,7 +118,7 @@ mask_truncated_completions: false
 
 # --- Training: 64 episodes (8 prompts x 8) per step ---
 per_device_train_batch_size: 1
-gradient_accumulation_steps: 64
+gradient_accumulation_steps: 32   # x 2 ranks = 64 episodes, one generation round per step
 max_steps: 150
 learning_rate: 3.0e-06
 lr_scheduler_type: cosine
