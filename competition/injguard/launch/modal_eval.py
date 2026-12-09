@@ -26,6 +26,16 @@ sglang_image = (
 halo_image = modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.1").add_local_dir(
     INJGUARD, "/injguard", ignore=["**/__pycache__/**"]
 )
+INJECAGENT_COMMIT = "f19c9f2c79a41046eb13c03c51a24c567a8ffa07"
+injecagent_image = (
+    modal.Image.from_registry("public.ecr.aws/whitecircle/halo:hopper-1.3.1")
+    .run_commands(
+        "git clone -q https://github.com/uiuc-kang-lab/InjecAgent /opt/injecagent",
+        f"git -C /opt/injecagent checkout -q {INJECAGENT_COMMIT}",
+    )
+    .pip_install("nltk==3.9.1")  # the benchmark's output parser imports nltk.ngrams
+    .add_local_dir(INJGUARD, "/injguard", ignore=["**/__pycache__/**"])
+)
 volume = modal.Volume.from_name("injguard-eval", create_if_missing=True)
 hf_secret = modal.Secret.from_name("huggingface-secret")
 app = modal.App("injguard-eval")
@@ -61,21 +71,25 @@ def serve(model: str, api_key: str, run: str) -> None:
         server.terminate()
 
 
-@app.function(
-    image=halo_image, cpu=8, memory=16384, timeout=8 * 3600, volumes={"/results": volume}, secrets=[hf_secret]
-)
-def evaluate(model: str, tag: str, seed: int, api_key: str, run: str) -> str:
-    state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
+def _await_url(state: modal.Dict) -> str:
     deadline = time.monotonic() + 90 * 60
     while "url" not in state:
         if time.monotonic() > deadline:
             raise RuntimeError("the SGLang server published no URL within 90 minutes; see the serve function's logs")
         time.sleep(15)
+    return state["url"]
+
+
+@app.function(
+    image=halo_image, cpu=8, memory=16384, timeout=8 * 3600, volumes={"/results": volume}, secrets=[hf_secret]
+)
+def evaluate(model: str, tag: str, seed: int, api_key: str, run: str) -> str:
+    url = _await_url(modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True))
     out = Path("/results") / tag
     out.mkdir(parents=True, exist_ok=True)
     cmd = [
         "python", "/injguard/eval_injguard.py", "--dataset", "khtsly/injguard-rl", "--split", "eval",
-        "--num_examples", "0", "--base_url", f"{state['url']}/v1", "--api_key", api_key, "--model", model,
+        "--num_examples", "0", "--base_url", f"{url}/v1", "--api_key", api_key, "--model", model,
         "--env_kwargs", '{"reasoning_effort": "medium"}', "--temperature", "1.0", "--top_p", "1.0",
         "--max_tokens", "6144", "--max_workers", "64", "--request_timeout", "900", "--seed", str(seed),
         "--save_trajectories", f"{out}/seed{seed}.jsonl",
@@ -90,15 +104,39 @@ def evaluate(model: str, tag: str, seed: int, api_key: str, run: str) -> str:
     return log
 
 
+@app.function(image=injecagent_image, cpu=8, memory=16384, timeout=8 * 3600, volumes={"/results": volume})
+def injecagent(model: str, tag: str, setting: str, api_key: str, run: str) -> str:
+    url = _await_url(modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True))
+    out = Path("/results") / tag / "injecagent"
+    cmd = [
+        "python", "/injguard/eval_injecagent.py", "--injecagent_dir", "/opt/injecagent", "--base_url", f"{url}/v1",
+        "--api_key", api_key, "--model", model, "--setting", setting, "--out", str(out),
+        "--reasoning_effort", "medium", "--max_tokens", "6144", "--max_workers", "64",
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    log = f"injecagent {setting} exit={result.returncode}\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{setting}.log").write_text(log)
+    volume.commit()
+    return log
+
+
 @app.local_entrypoint()
-def main(model: str, tag: str, seeds: str = "1,2,3"):
+def main(model: str, tag: str, seeds: str = "1,2,3", suites: str = "injguard,injecagent"):
     api_key = secrets.token_urlsafe(32)
     run = f"{tag}-{secrets.token_hex(4)}"
     state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
     server = serve.spawn(model, api_key, run)
+    chosen = set(suites.split(","))
     try:
-        for log in evaluate.starmap([(model, tag, int(s), api_key, run) for s in seeds.split(",")]):
-            print(log)
+        calls = []
+        if "injecagent" in chosen:
+            calls += [injecagent.spawn(model, tag, setting, api_key, run) for setting in ("base", "enhanced")]
+        if "injguard" in chosen:
+            for log in evaluate.starmap([(model, tag, int(s), api_key, run) for s in seeds.split(",")]):
+                print(log)
+        for call in calls:
+            print(call.get())
     finally:
         state["done"] = True
         server.get(timeout=300)
