@@ -62,7 +62,7 @@ rewards:
     policies: [9aa73f88-5348-417e-9c49-7c975de7c3b9]
 
 # --- Ray Workers ---
-rollout_actor_budget: 64
+rollout_actor_budget: 32          # 16 per trainer rank; a local raylet per rank must stay under the container's pids limit
 max_concurrent_rollouts: 64
 
 # --- Rollout server (SGLang) ---
@@ -119,7 +119,7 @@ mask_truncated_completions: false
 # --- Training: 64 episodes (8 prompts x 8) per step ---
 per_device_train_batch_size: 1
 gradient_accumulation_steps: 32   # x 2 ranks = 64 episodes, one generation round per step
-max_steps: 150
+max_steps: 180
 learning_rate: 3.0e-06
 lr_scheduler_type: cosine
 warmup_steps: 10
@@ -133,8 +133,8 @@ fp32_grad_reduce: true
 
 # --- Output ---
 output_dir: /outputs/injguard-gptoss-20b
-save_steps: 25
-save_total_limit: 3
+save_steps: 60
+save_total_limit: 2
 
 # --- Eval: run separately with eval_injguard.py ---
 eval_strategy: "no"

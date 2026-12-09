@@ -27,6 +27,7 @@ hf jobs run --detach $DRY --name "injguard-sglang-$TAG" --flavor h200x2 --timeou
 hf jobs run --detach $DRY --name "injguard-trainer-$TAG" --flavor h200x2 --timeout "$TIMEOUT" \
     --network-group "$GROUP" --secrets HF_TOKEN --secrets WHITECIRCLE_API_KEY "${NCCL_ENV[@]}" \
     -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True -e DIST_NCCL_TIMEOUT_MINUTES=60 -e HF_HOME=/root/hf \
+    -e RAY_prestart_worker_first_driver=0 \
     -v ./competition/injguard:/injguard:ro -v "hf://buckets/$BUCKET:/outputs" \
     public.ecr.aws/whitecircle/halo:hopper-1.3.1 -- \
     bash -lc "set -o pipefail && mkdir -p /outputs/injguard-train && sed \"s|SGLANG_URL|http://\${HF_NETWORK_GROUP_PREFIX}sglang:30000|\" /injguard/configs/$CONFIG > /tmp/run.yaml \
