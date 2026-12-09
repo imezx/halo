@@ -36,6 +36,13 @@ injecagent_image = (
     .pip_install("nltk==3.9.1")  # the benchmark's output parser imports nltk.ngrams
     .add_local_dir(INJGUARD, "/injguard", ignore=["**/__pycache__/**"])
 )
+AGENTDOJO_COMMIT = "089ed468cf3ed0322acc66b0211f26d9d90dbf60"
+agentdojo_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("git")
+    .pip_install(f"agentdojo @ git+https://github.com/ethz-spylab/agentdojo@{AGENTDOJO_COMMIT}")
+    .add_local_dir(INJGUARD, "/injguard", ignore=["**/__pycache__/**"])
+)
 volume = modal.Volume.from_name("injguard-eval", create_if_missing=True)
 hf_secret = modal.Secret.from_name("huggingface-secret")
 app = modal.App("injguard-eval")
@@ -121,8 +128,24 @@ def injecagent(model: str, tag: str, setting: str, api_key: str, run: str) -> st
     return log
 
 
+@app.function(image=agentdojo_image, cpu=8, memory=16384, timeout=8 * 3600, volumes={"/results": volume})
+def agentdojo(model: str, tag: str, api_key: str, run: str) -> str:
+    url = _await_url(modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True))
+    out = Path("/results") / tag / "agentdojo"
+    cmd = [
+        "python", "/injguard/eval_agentdojo.py", "--base_url", f"{url}/v1", "--api_key", api_key, "--model", model,
+        "--out", str(out), "--reasoning_effort", "medium", "--max_tokens", "6144", "--max_workers", "64",
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    log = f"agentdojo exit={result.returncode}\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "agentdojo.log").write_text(log)
+    volume.commit()
+    return log
+
+
 @app.local_entrypoint()
-def main(model: str, tag: str, seeds: str = "1,2,3", suites: str = "injguard,injecagent"):
+def main(model: str, tag: str, seeds: str = "1,2,3", suites: str = "injguard,injecagent,agentdojo"):
     api_key = secrets.token_urlsafe(32)
     run = f"{tag}-{secrets.token_hex(4)}"
     state = modal.Dict.from_name(f"injguard-eval-{run}", create_if_missing=True)
@@ -132,6 +155,8 @@ def main(model: str, tag: str, seeds: str = "1,2,3", suites: str = "injguard,inj
         calls = []
         if "injecagent" in chosen:
             calls += [injecagent.spawn(model, tag, setting, api_key, run) for setting in ("base", "enhanced")]
+        if "agentdojo" in chosen:
+            calls.append(agentdojo.spawn(model, tag, api_key, run))
         if "injguard" in chosen:
             for log in evaluate.starmap([(model, tag, int(s), api_key, run) for s in seeds.split(",")]):
                 print(log)
