@@ -10,7 +10,7 @@
 
 # --- Model ---
 model_name_or_path: unsloth/gpt-oss-20b-BF16
-attn_implementation: eager            # carries the live sinks on Hopper; flash_attention_4 on Blackwell
+attn_implementation: flex_attention   # carries the live sinks on Hopper (2-4x eager at 2k-8k); flash_attention_4 on Blackwell
 reset_sinks: false
 chat_template: jinja-templates/gpt-oss/gpt-oss-harmony.jinja
 force_chat_template: true
@@ -87,8 +87,10 @@ score_centering_top_k: 32
 score_centering_weights: tis
 
 # --- Prefetch ---
-enable_prefetch: true                 # the next round rolls out while this one trains: step = sync + max(round, update),
-                                      # one round stale; score centering's truncated weight corrects the lag
+enable_prefetch: true                 # the next rounds roll out while this one trains; score centering's truncated weight
+                                      # corrects the lag
+prefetch_depth: 2                     # a second round fills the server while the first drains its long-reasoning tail
+                                      # (at depth 1: 43% of decode steps ran 1-2 requests, 25% prefetch hits)
 
 # --- Dataset ---
 dataset:
