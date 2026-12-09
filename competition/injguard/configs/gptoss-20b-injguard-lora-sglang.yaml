@@ -87,7 +87,8 @@ score_centering_top_k: 32
 score_centering_weights: tis
 
 # --- Prefetch ---
-enable_prefetch: false                # each round rolls out, then trains on-policy
+enable_prefetch: true                 # the next round rolls out while this one trains: step = sync + max(round, update),
+                                      # one round stale; score centering's truncated weight corrects the lag
 
 # --- Dataset ---
 dataset:
